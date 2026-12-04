@@ -9,8 +9,8 @@
     "preview": "vitepress preview"
   },
   "devDependencies": {
-    "@iconify-json/thesvg-color": "^1.2.25",
+    "@iconify-json/thesvg-color": "^1.2.32",
     "vitepress": "^1.6.4",
-    "vitepress-plugin-group-icons": "^1.8.1"
+    "vitepress-plugin-group-icons": "^1.8.2"
   }
 }

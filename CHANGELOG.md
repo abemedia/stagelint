@@ -7,6 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.3](https://github.com/abemedia/stagelint/compare/v0.2.2...v0.2.3) - 2026-12-10
+
+### Fixed
+
+- honour core.sharedRepository when rewriting the stash and index ([#153](https://github.com/abemedia/stagelint/pull/153))
+
+### Other
+
+- *(deps)* bump gix from 0.90.0 to 0.91.0 ([#152](https://github.com/abemedia/stagelint/pull/152))
+- update rust-version from 1.88 to 1.95 ([#150](https://github.com/abemedia/stagelint/pull/150))
+- set cargo resolver version ([#151](https://github.com/abemedia/stagelint/pull/151))
+- *(deps)* bump which from 8.0.6 to 8.0.7 ([#146](https://github.com/abemedia/stagelint/pull/146))
+- *(deps)* bump serde_json from 1.0.154 to 1.0.157 ([#144](https://github.com/abemedia/stagelint/pull/144))
+- *(deps)* bump ctrlc from 3.5.3 to 3.5.4 ([#147](https://github.com/abemedia/stagelint/pull/147))
+- *(deps)* bump console from 0.16.6 to 0.16.8 ([#145](https://github.com/abemedia/stagelint/pull/145))
+- *(deps)* bump clap from 4.6.7 to 4.6.10 ([#136](https://github.com/abemedia/stagelint/pull/136))
+- *(deps)* bump json5 from 1.3.7 to 1.3.8 ([#137](https://github.com/abemedia/stagelint/pull/137))
+- *(deps)* bump globset from 0.4.21 to 0.4.22 ([#140](https://github.com/abemedia/stagelint/pull/140))
+- *(deps)* bump serde_with from 3.24.0 to 3.25.0 ([#138](https://github.com/abemedia/stagelint/pull/138))
+- *(deps)* bump ctrlc from 3.5.2 to 3.5.3 ([#141](https://github.com/abemedia/stagelint/pull/141))
+- *(deps)* bump anyhow from 1.0.104 to 1.0.105 ([#139](https://github.com/abemedia/stagelint/pull/139))
+- *(deps)* bump json5 from 1.3.4 to 1.3.7 ([#134](https://github.com/abemedia/stagelint/pull/134))
+- *(deps)* bump globset from 0.4.20 to 0.4.21 ([#130](https://github.com/abemedia/stagelint/pull/130))
+- add package keywords and categories ([#132](https://github.com/abemedia/stagelint/pull/132))
+
 ## [0.2.2](https://github.com/abemedia/stagelint/compare/v0.2.1...v0.2.2) - 2026-10-29
 
 ### Other

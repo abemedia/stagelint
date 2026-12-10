@@ -10,6 +10,7 @@ license = "MIT"
 keywords = ["format", "git", "git-hooks", "lint", "pre-commit"]
 categories = ["command-line-utilities", "development-tools"]
 include = ["/LICENSE", "/README.md", "/src/", "/tests/"]
+resolver = "2"
 
 [package.metadata.npm]
 name = "@stagelint/stagelint"

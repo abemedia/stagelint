@@ -11,6 +11,7 @@ use gix::index::{fs::Metadata, write};
 use gix::lock::acquire::Fail;
 use gix::merge::blob::builtin_driver::text::Labels;
 use gix::merge::blob::platform::builtin_merge::Pick;
+use gix::merge::blob::platform::resource::Data;
 use gix::merge::blob::{Resolution, ResourceKind, pipeline::WorktreeRoots};
 use gix::objs::Commit;
 use gix::objs::tree::{EntryKind, EntryMode};
@@ -21,6 +22,7 @@ use gix::refs::log::Line;
 use gix::refs::transaction::{Change, LogChange, PreviousValue, RefEdit, RefLog};
 use gix::status::plumbing::index_as_worktree::EntryStatus;
 use gix::{Id, ObjectId, Repository};
+use gix_fs::SharedPermissions;
 
 use crate::report::{self, Reporter};
 use crate::status::Status;
@@ -735,13 +737,21 @@ fn drop_stash(repo: &Repository, oid: ObjectId) -> Result<(), Error> {
 
     // All git stash operations run under refs/stash.lock; hold it for the whole rewrite.
     let ref_path = repo.common_dir().join("refs/stash");
-    let mut ref_lock =
-        gix::lock::File::acquire_to_update_resource(&ref_path, Fail::Immediately, None, 0)
-            .map_err(Error::Lock)?;
+    let mut ref_lock = gix::lock::File::acquire_to_update_resource(
+        &ref_path,
+        Fail::Immediately,
+        None,
+        SharedPermissions::Umask,
+    )
+    .map_err(Error::Lock)?;
 
-    let mut reflog_lock =
-        gix::lock::File::acquire_to_update_resource(&reflog_path, Fail::Immediately, None, 0)
-            .map_err(Error::Lock)?;
+    let mut reflog_lock = gix::lock::File::acquire_to_update_resource(
+        &reflog_path,
+        Fail::Immediately,
+        None,
+        SharedPermissions::Umask,
+    )
+    .map_err(Error::Lock)?;
     let mut buf = Vec::new();
     let Some(lines) = repo
         .refs
@@ -826,9 +836,13 @@ fn update_index(
 ) -> Result<Vec<MergeBase>, Error> {
     // Hold index.lock across the read-modify-write, as git does: a concurrent writer can neither
     // clobber this update nor be clobbered by it.
-    let lock =
-        gix::lock::File::acquire_to_update_resource(repo.index_path(), Fail::Immediately, None, 0)
-            .map_err(Error::Lock)?;
+    let lock = gix::lock::File::acquire_to_update_resource(
+        repo.index_path(),
+        Fail::Immediately,
+        None,
+        SharedPermissions::Umask,
+    )
+    .map_err(Error::Lock)?;
     let mut index = repo.open_index().map_err(Error::IndexRead)?;
     let caps = repo.filesystem_options().map_err(Error::Config)?;
     let stat_options = repo.stat_options().map_err(Error::Config)?;
@@ -979,7 +993,6 @@ fn apply_merges(
         .map_err(Error::MergeResourceCache)?;
     let options = repo.blob_merge_options().map_err(Error::Config)?;
     let context = repo.command_context().map_err(Error::Config)?;
-    let null = ObjectId::null(repo.object_hash());
 
     let mut skipped_files = Vec::new();
     let mut skipped_count = 0usize;
@@ -1011,9 +1024,9 @@ fn apply_merges(
 
         let rela = mb.path.as_bstr();
         let sides = [
-            (null, ResourceKind::CurrentOrOurs),
-            (mb.base_oid, ResourceKind::CommonAncestorOrBase),
-            (mb.after_oid, ResourceKind::OtherOrTheirs),
+            (None, ResourceKind::CurrentOrOurs),
+            (Some(mb.base_oid), ResourceKind::CommonAncestorOrBase),
+            (Some(mb.after_oid), ResourceKind::OtherOrTheirs),
         ];
         for (id, kind) in sides {
             platform
@@ -1047,10 +1060,10 @@ fn apply_merges(
         if matches!(pick, Pick::Ours) {
             continue;
         }
-        let merged = match prepared.buffer_by_pick(pick) {
-            Ok(Some(bytes)) => bytes,
-            Ok(None) => out.as_slice(),
-            Err(()) => {
+        let merged = match prepared.data_by_pick(pick, &out) {
+            Data::Buffer(bytes) => bytes,
+            Data::Missing => &[],
+            Data::TooLarge { .. } => {
                 skipped(&mb.path, &"merge result unavailable");
                 continue;
             }

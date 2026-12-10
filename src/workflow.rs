@@ -22,7 +22,6 @@ use gix::refs::log::Line;
 use gix::refs::transaction::{Change, LogChange, PreviousValue, RefEdit, RefLog};
 use gix::status::plumbing::index_as_worktree::EntryStatus;
 use gix::{Id, ObjectId, Repository};
-use gix_fs::SharedPermissions;
 
 use crate::report::{self, Reporter};
 use crate::status::Status;
@@ -741,7 +740,7 @@ fn drop_stash(repo: &Repository, oid: ObjectId) -> Result<(), Error> {
         &ref_path,
         Fail::Immediately,
         None,
-        SharedPermissions::Umask,
+        repo.refs.shared_repository_permissions,
     )
     .map_err(Error::Lock)?;
 
@@ -749,7 +748,7 @@ fn drop_stash(repo: &Repository, oid: ObjectId) -> Result<(), Error> {
         &reflog_path,
         Fail::Immediately,
         None,
-        SharedPermissions::Umask,
+        repo.refs.shared_repository_permissions,
     )
     .map_err(Error::Lock)?;
     let mut buf = Vec::new();
@@ -840,7 +839,7 @@ fn update_index(
         repo.index_path(),
         Fail::Immediately,
         None,
-        SharedPermissions::Umask,
+        repo.refs.shared_repository_permissions,
     )
     .map_err(Error::Lock)?;
     let mut index = repo.open_index().map_err(Error::IndexRead)?;

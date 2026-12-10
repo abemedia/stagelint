@@ -2403,7 +2403,6 @@ dependencies = [
  "console",
  "ctrlc",
  "gix",
- "gix-fs",
  "globset",
  "indexmap 2.14.2",
  "indicatif",

@@ -2,7 +2,7 @@
 name = "stagelint"
 version = "0.2.2"
 edition = "2024"
-rust-version = "1.88"
+rust-version = "1.95"
 description = "Run commands like linters and formatters on staged git files"
 homepage = "https://stagelint.dev"
 repository = "https://github.com/abemedia/stagelint"

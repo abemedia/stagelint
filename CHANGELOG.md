@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.4](https://github.com/abemedia/stagelint/compare/v0.2.3...v0.2.4) - 2026-12-11
+
+Re-release of 0.2.3 with no code changes. The 0.2.3 release build failed due to a linker error on `aarch64-pc-windows-gnullvm`.
+
 ## [0.2.3](https://github.com/abemedia/stagelint/compare/v0.2.2...v0.2.3) - 2026-12-10
 
 ### Fixed

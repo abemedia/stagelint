@@ -4,6 +4,12 @@ on:
   release:
     types: [published]
 
+env:
+  # Rust 1.100+ no longer passes -lunwind for the gnullvm targets, and zig ignores --unwindlib, so linking fails on undefined _Unwind_* symbols.
+  # See https://github.com/rust-cross/cargo-zigbuild/pull/530
+  # TODO: Remove once the fix is released in cargo-zigbuild and in a maturin release that bundles it.
+  CARGO_TARGET_AARCH64_PC_WINDOWS_GNULLVM_RUSTFLAGS: -C link-arg=-lunwind
+
 jobs:
   release:
     name: Build and publish binaries

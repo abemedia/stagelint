@@ -6,6 +6,7 @@ mod runner;
 mod status;
 mod workflow;
 
+use std::path::Path;
 use std::process::ExitCode;
 
 use anyhow::{Context, Result, anyhow};
@@ -29,10 +30,23 @@ fn main() -> ExitCode {
         _ => Level::Normal,
     };
     let root = Reporter::new(level);
-    let result = match cli.command {
-        Some(Commands::Init { force, flags }) => hook::install(force, &flags, &root),
-        None => run(&cli.opts, &root),
-    };
+
+    // Cancelling rather than dying settles the tree, restores the cursor and protects the stash.
+    let cancel = CancellationToken::new();
+    let result = ctrlc::set_handler({
+        let c = cancel.clone();
+        move || c.cancel()
+    })
+    .map_err(anyhow::Error::from)
+    .and_then(|()| match cli.command {
+        Some(Commands::Init { force, flags }) => {
+            if cancel.is_cancelled() {
+                return Err(runner::Error::Cancelled.into());
+            }
+            hook::install(force, &flags, &root)
+        }
+        None => run(&cli.opts, &root, &cancel),
+    });
 
     match result {
         Ok(()) => ExitCode::SUCCESS,
@@ -53,8 +67,13 @@ fn main() -> ExitCode {
     }
 }
 
-fn run(opts: &Opts, root: &Reporter) -> Result<()> {
-    let repo = gix::discover(std::env::current_dir()?)?;
+fn run(opts: &Opts, root: &Reporter, cancel: &CancellationToken) -> Result<()> {
+    let cwd = std::env::current_dir()?;
+    run_in(&cwd, opts, root, cancel)
+}
+
+fn run_in(cwd: &Path, opts: &Opts, root: &Reporter, cancel: &CancellationToken) -> Result<()> {
+    let repo = gix::discover(cwd)?;
     let workdir = repo
         .workdir()
         .ok_or_else(|| anyhow!("bare repository"))?
@@ -82,6 +101,9 @@ fn run(opts: &Opts, root: &Reporter) -> Result<()> {
     };
 
     let status = status::collect(&repo, &workdir, stash_untracked, source)?;
+    if cancel.is_cancelled() {
+        return Err(runner::Error::Cancelled.into());
+    }
     if status.scope.is_empty() {
         root.add(format!("Could not find any {noun} files"))
             .status(Status::Warn);
@@ -98,6 +120,9 @@ fn run(opts: &Opts, root: &Reporter) -> Result<()> {
     }
 
     let configs = config::resolve(paths, &workdir)?;
+    if cancel.is_cancelled() {
+        return Err(runner::Error::Cancelled.into());
+    }
     if configs.is_empty() {
         root.add(format!(
             "Could not find any {noun} files matching configured tasks"
@@ -106,13 +131,9 @@ fn run(opts: &Opts, root: &Reporter) -> Result<()> {
         return Ok(());
     }
 
-    // Cancelling rather than dying settles the tree, restores the cursor and protects the stash.
-    let cancel = CancellationToken::new();
-    ctrlc::set_handler({
-        let c = cancel.clone();
-        move || c.cancel()
-    })?;
-
+    if cancel.is_cancelled() {
+        return Err(runner::Error::Cancelled.into());
+    }
     let mut workflow = if matches!(source, Source::Staged) {
         Some(workflow::Workflow::new(
             &repo,
@@ -135,7 +156,7 @@ fn run(opts: &Opts, root: &Reporter) -> Result<()> {
         opts.continue_on_error,
         opts.concurrent,
         opts.max_arg_length,
-        &cancel,
+        cancel,
     );
     tasks.status(match &result {
         Ok(()) => Status::Done,
@@ -149,4 +170,81 @@ fn run(opts: &Opts, root: &Reporter) -> Result<()> {
     }
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use std::process::Command;
+
+    use clap::Parser;
+
+    use super::*;
+
+    fn git(dir: &std::path::Path, args: &[&str]) {
+        let status = Command::new("git")
+            .current_dir(dir)
+            .args(args)
+            .status()
+            .expect("run git");
+        assert!(status.success(), "git {args:?} failed");
+    }
+
+    #[test]
+    fn run_returns_cancelled_after_collect_when_token_is_cancelled() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        git(dir.path(), &["init", "-q"]);
+        git(dir.path(), &["config", "user.email", "test@example.com"]);
+        git(dir.path(), &["config", "user.name", "Test"]);
+
+        let cancel = CancellationToken::new();
+        cancel.cancel();
+
+        let opts = Cli::parse_from(["stagelint"]).opts;
+        let root = Reporter::new(Level::Quiet);
+        let err = run_in(dir.path(), &opts, &root, &cancel)
+            .expect_err("pre-cancelled token must return Cancelled error");
+        assert!(
+            matches!(
+                err.downcast_ref::<runner::Error>(),
+                Some(runner::Error::Cancelled)
+            ),
+            "expected runner::Error::Cancelled, got: {err:#}"
+        );
+    }
+
+    #[test]
+    fn run_skips_workflow_and_tasks_when_token_is_cancelled() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        git(dir.path(), &["init", "-q"]);
+        git(dir.path(), &["config", "user.email", "test@example.com"]);
+        git(dir.path(), &["config", "user.name", "Test"]);
+
+        let marker = dir.path().join("ran.txt");
+        std::fs::write(
+            dir.path().join(".stagelint.json"),
+            format!(r#"{{"*.txt": "touch {}"}}"#, marker.display()),
+        )
+        .expect("write config");
+        std::fs::write(dir.path().join("a.txt"), "hello\n").expect("write file");
+        git(dir.path(), &["add", "a.txt"]);
+
+        let cancel = CancellationToken::new();
+        cancel.cancel();
+
+        let opts = Cli::parse_from(["stagelint"]).opts;
+        let root = Reporter::new(Level::Quiet);
+        let err = run_in(dir.path(), &opts, &root, &cancel)
+            .expect_err("pre-cancelled token must return Cancelled error");
+        assert!(
+            matches!(
+                err.downcast_ref::<runner::Error>(),
+                Some(runner::Error::Cancelled)
+            ),
+            "expected runner::Error::Cancelled, got: {err:#}"
+        );
+        assert!(
+            !marker.exists(),
+            "task must not run when cancelled before workflow"
+        );
+    }
 }

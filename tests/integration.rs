@@ -3401,6 +3401,46 @@ fn init_uses_own_path_without_path_entry() {
     assert!(hook.contains(&expected), "want {expected} in: {hook}");
 }
 
+/// An explicitly selected checkout can install and run a hook without a .git entry.
+#[test]
+fn hook_honors_explicit_git_dir_and_work_tree() {
+    let repo = TestRepo::empty();
+    repo.git(&["init", "--bare", "dotfiles.git"]);
+    let config = json!({"*.txt": UPPERCASE}).to_string();
+    repo.write_file("checkout/.stagelint.json", &config);
+    repo.write_file("checkout/file.txt", "hello\n");
+
+    let checkout = repo.root.join("checkout");
+    assert_success(
+        repo.stagelint_cmd()
+            .current_dir(&checkout)
+            .env("GIT_DIR", "../dotfiles.git")
+            .env("GIT_WORK_TREE", ".")
+            .env("PATH", &checkout)
+            .arg("init")
+            .spawn()
+            .expect("spawn stagelint"),
+    );
+    assert!(!repo.root.join(".git/hooks/pre-commit").exists());
+    assert!(repo.root.join("dotfiles.git/hooks/pre-commit").is_file());
+
+    let git = |args: &[&str]| {
+        let mut command = vec![
+            "-C",
+            "checkout",
+            "--git-dir=../dotfiles.git",
+            "--work-tree=.",
+        ];
+        command.extend_from_slice(args);
+        repo.git(&command)
+    };
+    git(&["config", "user.name", "Test"]);
+    git(&["config", "user.email", "test@test.com"]);
+    git(&["add", "file.txt"]);
+    git(&["commit", "-m", "add file"]);
+    assert_eq!(git(&["show", "HEAD:file.txt"]), "HELLO\n");
+}
+
 // Worktrees
 
 /// In a linked worktree, the hook and the stash go to the shared git dir, not the worktree's.

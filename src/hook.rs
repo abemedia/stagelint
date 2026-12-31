@@ -11,7 +11,7 @@ const END: &str = "# stagelint end";
 
 pub fn install(force: bool, flags: &[BString], root: &Reporter) -> Result<()> {
     let cwd = std::env::current_dir()?;
-    let repo = match gix::discover(&cwd) {
+    let repo = match crate::discover_repository(&cwd) {
         Ok(repo) => repo,
         Err(e) if e.is_not_found() && !e.is_validation() => {
             root.add(format!(

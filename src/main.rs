@@ -65,10 +65,11 @@ fn discover_repository(cwd: &Path) -> gix::Result<gix::Repository> {
 
 fn run(opts: &Opts, root: &Reporter) -> Result<()> {
     let repo = discover_repository(&std::env::current_dir()?)?;
+    // An explicit GIT_DIR can leave gix's worktree path relative to the opening directory.
     let workdir = repo
         .workdir()
-        .ok_or_else(|| anyhow!("bare repository"))?
-        .to_path_buf();
+        .map(|path| repo.current_dir().join(path))
+        .ok_or_else(|| anyhow!("bare repository"))?;
 
     let stash_tracked = matches!(opts.stash, StashScope::Tracked | StashScope::Untracked);
     let stash_untracked = matches!(opts.stash, StashScope::Untracked);

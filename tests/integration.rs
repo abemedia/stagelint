@@ -3441,6 +3441,42 @@ fn hook_honors_explicit_git_dir_and_work_tree() {
     assert_eq!(git(&["show", "HEAD:file.txt"]), "HELLO\n");
 }
 
+/// A relative Git directory still passes absolute paths to a nested config's commands.
+#[test]
+fn hook_passes_absolute_paths_with_relative_git_dir() {
+    assert_nested_config_formats_commit(&["--git-dir=.git"]);
+}
+
+/// An explicit relative worktree still passes absolute paths to a nested config's commands.
+#[test]
+fn hook_passes_absolute_paths_with_relative_work_tree() {
+    assert_nested_config_formats_commit(&["--git-dir=.git", "--work-tree=."]);
+}
+
+fn assert_nested_config_formats_commit(git_options: &[&str]) {
+    let repo = TestRepo::empty();
+    let config = json!({"*.txt": UPPERCASE}).to_string();
+    repo.write_file("packages/app/.stagelint.json", &config);
+    repo.write_file("packages/app/input.txt", "hello\n");
+    repo.git(&["add", "packages/app/input.txt"]);
+
+    assert_success(
+        repo.stagelint_cmd()
+            .arg("init")
+            .env("PATH", &repo.root)
+            .spawn()
+            .expect("spawn stagelint"),
+    );
+    let mut args = git_options.to_vec();
+    args.extend(["commit", "-m", "add file"]);
+    repo.git(&args);
+
+    assert_eq!(
+        repo.git(&["show", "HEAD:packages/app/input.txt"]),
+        "HELLO\n"
+    );
+}
+
 // Worktrees
 
 /// In a linked worktree, the hook and the stash go to the shared git dir, not the worktree's.

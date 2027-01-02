@@ -6,6 +6,7 @@ mod runner;
 mod status;
 mod workflow;
 
+use std::path::Path;
 use std::process::ExitCode;
 
 use anyhow::{Context, Result, anyhow};
@@ -53,12 +54,22 @@ fn main() -> ExitCode {
     }
 }
 
+fn discover_repository(cwd: &Path) -> gix::Result<gix::Repository> {
+    // Git hooks can receive an explicit repository outside the checkout containing cwd.
+    if std::env::var_os("GIT_DIR").is_some() {
+        gix::discover_with_environment_overrides(cwd)
+    } else {
+        gix::discover(cwd)
+    }
+}
+
 fn run(opts: &Opts, root: &Reporter) -> Result<()> {
-    let repo = gix::discover(std::env::current_dir()?)?;
+    let repo = discover_repository(&std::env::current_dir()?)?;
+    // An explicit GIT_DIR can leave gix's worktree path relative to the opening directory.
     let workdir = repo
         .workdir()
-        .ok_or_else(|| anyhow!("bare repository"))?
-        .to_path_buf();
+        .map(|path| repo.current_dir().join(path))
+        .ok_or_else(|| anyhow!("bare repository"))?;
 
     let stash_tracked = matches!(opts.stash, StashScope::Tracked | StashScope::Untracked);
     let stash_untracked = matches!(opts.stash, StashScope::Untracked);

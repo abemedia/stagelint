@@ -11,7 +11,7 @@ const END: &str = "# stagelint end";
 
 pub fn install(force: bool, flags: &[BString], root: &Reporter) -> Result<()> {
     let cwd = std::env::current_dir()?;
-    let repo = match gix::discover(&cwd) {
+    let repo = match crate::discover_repository(&cwd) {
         Ok(repo) => repo,
         Err(e) if e.is_not_found() && !e.is_validation() => {
             root.add(format!(
@@ -25,8 +25,8 @@ pub fn install(force: bool, flags: &[BString], root: &Reporter) -> Result<()> {
     };
     let workdir = repo
         .workdir()
-        .ok_or_else(|| anyhow!("bare repository: stagelint cannot install a pre-commit hook"))?
-        .to_path_buf();
+        .map(|path| repo.current_dir().join(path))
+        .ok_or_else(|| anyhow!("bare repository: stagelint cannot install a pre-commit hook"))?;
     let hooks_dir = match repo
         .config_snapshot()
         .trusted_path("core.hooksPath")

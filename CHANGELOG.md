@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.5](https://github.com/abemedia/stagelint/compare/v0.2.4...v0.2.5) - 2027-01-02
+
+### Other
+
+- *(deps)* bump thiserror from 2.0.21 to 2.0.27 ([#164](https://github.com/abemedia/stagelint/pull/164))
+- *(deps)* bump mimalloc from 0.1.52 to 3.7.3 ([#161](https://github.com/abemedia/stagelint/pull/161))
+
 ## [0.2.4](https://github.com/abemedia/stagelint/compare/v0.2.3...v0.2.4) - 2026-12-11
 
 Re-release of 0.2.3 with no code changes. The 0.2.3 release build failed due to a linker error on `aarch64-pc-windows-gnullvm`.
